@@ -1,0 +1,79 @@
+### Variables
+@baseUrl = http://localhost:3000
+@email = test.user@example.com
+@otp = 123456
+@name = Test User
+@accessToken = {{verifyOtp.response.body.data.accessToken}}
+
+### 1. Health Check
+GET {{baseUrl}}/health
+Accept: application/json
+
+### 2. API v1 Health Check
+GET {{baseUrl}}/api/v1/health
+Accept: application/json
+
+### 3. Send OTP (Signup)
+# Note: Name is required when purpose is signup
+# @name sendOtpSignup
+POST {{baseUrl}}/api/v1/auth/send-otp
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "purpose": "signup",
+  "name": "{{name}}"
+}
+
+### 4. Send OTP (Login)
+# Note: Anti-enumeration returns generic 200 even if email does not exist
+# @name sendOtpLogin
+POST {{baseUrl}}/api/v1/auth/send-otp
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "purpose": "login"
+}
+
+### 5. Resend OTP
+# Note: Enforces 30s cooldown and 5 requests/hr limit per email
+# @name resendOtp
+POST {{baseUrl}}/api/v1/auth/resend-otp
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "purpose": "signup"
+}
+
+### 6. Verify OTP
+# Verifies 6-digit OTP, creates/activates user, returns accessToken and sets httpOnly refreshToken cookie
+# @name verifyOtp
+POST {{baseUrl}}/api/v1/auth/verify-otp
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "otp": "{{otp}}",
+  "purpose": "signup"
+}
+
+### 7. Get Current User (Protected)
+# Requires Bearer access token
+# @name getMe
+GET {{baseUrl}}/api/v1/auth/me
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### 8. Refresh Token (Rotates refresh token & issues new access token)
+# Uses httpOnly refreshToken cookie automatically set by verify-otp
+# @name refreshToken
+POST {{baseUrl}}/api/v1/auth/refresh-token
+Accept: application/json
+
+### 9. Logout
+# Clears refreshToken cookie and revokes token in database
+# @name logout
+POST {{baseUrl}}/api/v1/auth/logout
+Accept: application/json
