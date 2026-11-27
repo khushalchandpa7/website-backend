@@ -1,30 +1,17 @@
 import { z } from 'zod';
 import { normalizeEmail } from '../../utils/hash';
 
+const purposeSchema = z.enum(['signup', 'login']);
+
 export const sendOtpSchema = z.object({
-  body: z
-    .object({
-      email: z
-        .string({ required_error: 'Email is required' })
-        .email('Invalid email address')
-        .transform(normalizeEmail),
-      purpose: z.enum(['signup', 'login'], {
-        required_error: 'Purpose must be either "signup" or "login"',
-      }),
-      name: z.string().trim().optional(),
-    })
-    .refine(
-      (data) => {
-        if (data.purpose === 'signup') {
-          return !!data.name && data.name.trim().length > 0;
-        }
-        return true;
-      },
-      {
-        message: 'Name is required when purpose is signup',
-        path: ['name'],
-      },
-    ),
+  body: z.object({
+    email: z
+      .string({ required_error: 'Email is required' })
+      .email('Invalid email address')
+      .transform(normalizeEmail),
+    purpose: purposeSchema.default('login'),
+    name: z.string().trim().optional(),
+  }),
 });
 
 export const verifyOtpSchema = z.object({
@@ -36,9 +23,8 @@ export const verifyOtpSchema = z.object({
     otp: z
       .string({ required_error: 'OTP is required' })
       .regex(/^\d{6}$/, 'OTP must be exactly 6 numeric digits'),
-    purpose: z.enum(['signup', 'login'], {
-      required_error: 'Purpose must be either "signup" or "login"',
-    }),
+    purpose: purposeSchema.optional(),
+    name: z.string().trim().optional(),
   }),
 });
 
@@ -48,9 +34,8 @@ export const resendOtpSchema = z.object({
       .string({ required_error: 'Email is required' })
       .email('Invalid email address')
       .transform(normalizeEmail),
-    purpose: z.enum(['signup', 'login'], {
-      required_error: 'Purpose must be either "signup" or "login"',
-    }),
+    purpose: purposeSchema.default('login'),
+    name: z.string().trim().optional(),
   }),
 });
 

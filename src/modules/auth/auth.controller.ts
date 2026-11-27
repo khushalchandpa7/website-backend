@@ -2,8 +2,8 @@ import { CookieOptions, Request, Response } from 'express';
 import { config } from '../../config/env';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/response';
-import { authService } from './auth.service';
 import { ResendOtpInput, SendOtpInput, VerifyOtpInput } from './auth.schema';
+import { authService } from './auth.service';
 
 const COOKIE_NAME = 'refreshToken';
 
@@ -19,59 +19,46 @@ function getRefreshTokenCookieOptions(expiresAt: Date): CookieOptions {
 
 export class AuthController {
   /**
-   * POST /api/v1/auth/send-otp
+   * POST /api/v1/auth/send-otp & POST /api/v1/otp/send
    */
   async sendOtp(req: Request<unknown, unknown, SendOtpInput>, res: Response): Promise<void> {
     const { email, purpose, name } = req.body;
     const result = await authService.sendOtp(email, purpose, name);
-
-    sendSuccess(
-      res,
-      200,
-      {
-        expiresInSeconds: result.expiresInSeconds,
-        resendAvailableInSeconds: result.resendAvailableInSeconds,
-      },
-      'OTP sent',
-    );
+    sendSuccess(res, 200, result, 'OTP sent');
   }
 
   /**
-   * POST /api/v1/auth/verify-otp
+   * POST /api/v1/auth/verify-otp & POST /api/v1/otp/verify
    */
   async verifyOtp(req: Request<unknown, unknown, VerifyOtpInput>, res: Response): Promise<void> {
-    const { email, otp, purpose } = req.body;
-    const result = await authService.verifyOtp(email, otp, purpose);
+    const { email, otp, purpose, name } = req.body;
+    const result = await authService.verifyOtp(email, otp, purpose, name);
 
-    // Set secure httpOnly cookie with refresh token
     res.cookie(
       COOKIE_NAME,
       result.refreshToken,
       getRefreshTokenCookieOptions(result.refreshTokenExpiresAt),
     );
 
-    sendSuccess(res, 200, {
-      accessToken: result.accessToken,
-      user: result.user,
-    });
-  }
-
-  /**
-   * POST /api/v1/auth/resend-otp
-   */
-  async resendOtp(req: Request<unknown, unknown, ResendOtpInput>, res: Response): Promise<void> {
-    const { email, purpose } = req.body;
-    const result = await authService.resendOtp(email, purpose);
-
     sendSuccess(
       res,
       200,
       {
-        expiresInSeconds: result.expiresInSeconds,
-        resendAvailableInSeconds: result.resendAvailableInSeconds,
+        verified: result.verified,
+        accessToken: result.accessToken,
+        user: result.user,
       },
-      'OTP sent',
+      'OTP verified successfully',
     );
+  }
+
+  /**
+   * POST /api/v1/auth/resend-otp & POST /api/v1/otp/resend
+   */
+  async resendOtp(req: Request<unknown, unknown, ResendOtpInput>, res: Response): Promise<void> {
+    const { email, purpose, name } = req.body;
+    const result = await authService.resendOtp(email, purpose, name);
+    sendSuccess(res, 200, result, 'OTP resent');
   }
 
   /**
@@ -86,7 +73,6 @@ export class AuthController {
 
     const tokens = await authService.refreshTokens(incomingRefreshToken);
 
-    // Set rotated refresh token cookie
     res.cookie(
       COOKIE_NAME,
       tokens.refreshToken,
@@ -106,7 +92,6 @@ export class AuthController {
 
     await authService.logout(incomingRefreshToken);
 
-    // Clear refresh token cookie
     res.clearCookie(COOKIE_NAME, {
       httpOnly: true,
       secure: config.NODE_ENV === 'production',

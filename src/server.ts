@@ -1,21 +1,22 @@
 import http from 'http';
 import { app } from './app';
-import { connectDB, disconnectDB } from './config/db';
 import { config } from './config/env';
 import { logger } from './config/logger';
+import { memoryStore } from './store/memory.store';
 
 let server: http.Server;
 
-async function bootstrap() {
+function bootstrap(): void {
   try {
-    // 1. Connect to Database
-    await connectDB();
+    const seededUsers = memoryStore.listUsers();
 
-    // 2. Start HTTP server
     server = app.listen(config.PORT, () => {
       logger.info(
-        `🚀 Authentication server running on port ${config.PORT} [Environment: ${config.NODE_ENV}]`,
+        `🚀 Local API server running on http://localhost:${config.PORT} [Environment: ${config.NODE_ENV}, Storage: in-memory, Seeded Users: ${seededUsers.length}]`,
       );
+      if (config.OTP_BYPASS_CODE) {
+        logger.info(`🔑 Static bypass OTP enabled: ${config.OTP_BYPASS_CODE}`);
+      }
     });
   } catch (error) {
     logger.error({ error }, '❌ Failed to bootstrap server');
@@ -23,19 +24,15 @@ async function bootstrap() {
   }
 }
 
-// Graceful shutdown helper
-async function gracefulShutdown(signal: string) {
+function gracefulShutdown(signal: string): void {
   logger.info(`Received ${signal}. Starting graceful shutdown...`);
 
   if (server) {
-    server.close(async () => {
+    server.close(() => {
       logger.info('HTTP server closed.');
-      await disconnectDB();
-      logger.info('Process terminated gracefully.');
       process.exit(0);
     });
 
-    // Force close after 10 seconds if graceful shutdown hangs
     setTimeout(() => {
       logger.error('Forced shutdown after timeout.');
       process.exit(1);
@@ -45,7 +42,6 @@ async function gracefulShutdown(signal: string) {
   }
 }
 
-// Process signal listeners
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
@@ -58,5 +54,4 @@ process.on('uncaughtException', (error) => {
   process.exit(1);
 });
 
-// Start the server
 bootstrap();

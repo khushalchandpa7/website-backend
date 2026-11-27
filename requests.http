@@ -1,34 +1,21 @@
 ### Variables
 @baseUrl = http://localhost:3000
-@email = test.user@example.com
+@email = alice@example.com
 @otp = 123456
-@name = Test User
+@name = Alice Johnson
 @accessToken = {{verifyOtp.response.body.data.accessToken}}
 
-### 1. Health Check
+### 1. API Info & Health Check
+GET {{baseUrl}}/
+Accept: application/json
+
+### 2. Health Check
 GET {{baseUrl}}/health
 Accept: application/json
 
-### 2. API v1 Health Check
-GET {{baseUrl}}/api/v1/health
-Accept: application/json
-
-### 3. Send OTP (Signup)
-# Note: Name is required when purpose is signup
-# @name sendOtpSignup
-POST {{baseUrl}}/api/v1/auth/send-otp
-Content-Type: application/json
-
-{
-  "email": "{{email}}",
-  "purpose": "signup",
-  "name": "{{name}}"
-}
-
-### 4. Send OTP (Login)
-# Note: Anti-enumeration returns generic 200 even if email does not exist
-# @name sendOtpLogin
-POST {{baseUrl}}/api/v1/auth/send-otp
+### 3. Send OTP (/api/v1/otp/send)
+# @name sendOtp
+POST {{baseUrl}}/api/v1/otp/send
 Content-Type: application/json
 
 {
@@ -36,44 +23,90 @@ Content-Type: application/json
   "purpose": "login"
 }
 
-### 5. Resend OTP
-# Note: Enforces 30s cooldown and 5 requests/hr limit per email
+### 4. Resend OTP (/api/v1/otp/resend)
 # @name resendOtp
-POST {{baseUrl}}/api/v1/auth/resend-otp
+POST {{baseUrl}}/api/v1/otp/resend
 Content-Type: application/json
 
 {
   "email": "{{email}}",
-  "purpose": "signup"
+  "purpose": "login"
 }
 
-### 6. Verify OTP
-# Verifies 6-digit OTP, creates/activates user, returns accessToken and sets httpOnly refreshToken cookie
+### 5. Verify OTP (/api/v1/otp/verify)
+# Accepts either the generated OTP from send/resend response OR static bypass OTP 123456
 # @name verifyOtp
+POST {{baseUrl}}/api/v1/otp/verify
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "otp": "{{otp}}"
+}
+
+### 6. Auth OTP Alias: Send OTP (/api/v1/auth/send-otp)
+POST {{baseUrl}}/api/v1/auth/send-otp
+Content-Type: application/json
+
+{
+  "email": "new.user@example.com",
+  "purpose": "signup",
+  "name": "New User"
+}
+
+### 7. Auth OTP Alias: Verify OTP (/api/v1/auth/verify-otp)
 POST {{baseUrl}}/api/v1/auth/verify-otp
 Content-Type: application/json
 
 {
-  "email": "{{email}}",
-  "otp": "{{otp}}",
+  "email": "new.user@example.com",
+  "otp": "123456",
   "purpose": "signup"
 }
 
-### 7. Get Current User (Protected)
-# Requires Bearer access token
-# @name getMe
+### 8. Auth OTP Alias: Resend OTP (/api/v1/auth/resend-otp)
+POST {{baseUrl}}/api/v1/auth/resend-otp
+Content-Type: application/json
+
+{
+  "email": "new.user@example.com",
+  "purpose": "signup"
+}
+
+### 9. Get Current Authenticated User
 GET {{baseUrl}}/api/v1/auth/me
 Authorization: Bearer {{accessToken}}
 Accept: application/json
 
-### 8. Refresh Token (Rotates refresh token & issues new access token)
-# Uses httpOnly refreshToken cookie automatically set by verify-otp
-# @name refreshToken
-POST {{baseUrl}}/api/v1/auth/refresh-token
+### 10. List All Users (supports ?search=, ?role=, ?isVerified=)
+GET {{baseUrl}}/api/v1/users
 Accept: application/json
 
-### 9. Logout
-# Clears refreshToken cookie and revokes token in database
-# @name logout
-POST {{baseUrl}}/api/v1/auth/logout
+### 11. Get User By ID
+GET {{baseUrl}}/api/v1/users/user_1
+Accept: application/json
+
+### 12. Create User
+POST {{baseUrl}}/api/v1/users
+Content-Type: application/json
+
+{
+  "name": "Diana Prince",
+  "email": "diana@example.com",
+  "phone": "+15550104",
+  "role": "user",
+  "isVerified": true
+}
+
+### 13. Update User
+PATCH {{baseUrl}}/api/v1/users/user_1
+Content-Type: application/json
+
+{
+  "name": "Alice Updated",
+  "isVerified": true
+}
+
+### 14. Delete User
+DELETE {{baseUrl}}/api/v1/users/user_3
 Accept: application/json

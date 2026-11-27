@@ -17,7 +17,9 @@ export function validate(schema: AnyZodObject) {
     } catch (error) {
       if (error instanceof ZodError) {
         const issues = error.issues.map((issue) => ({
-          field: issue.path.filter((p) => p !== 'body' && p !== 'query' && p !== 'params').join('.'),
+          field: issue.path
+            .filter((p) => p !== 'body' && p !== 'query' && p !== 'params')
+            .join('.'),
           message: issue.message,
         }));
         next(new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', issues));

@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import { User, IUser } from '../models/user.model';
+import { LocalUser, memoryStore } from '../store/memory.store';
 import { AppError } from '../utils/AppError';
 import { verifyAccessToken } from '../utils/jwt';
 
@@ -8,12 +8,12 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      user?: IUser;
+      user?: LocalUser;
     }
   }
 }
 
-export async function authenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
+export function authenticate(req: Request, _res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -26,7 +26,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   try {
     const claims = verifyAccessToken(token);
 
-    const user = await User.findById(claims.sub);
+    const user = memoryStore.findUserById(claims.sub);
     if (!user) {
       next(new AppError(401, 'UNAUTHORIZED', 'User associated with this token no longer exists'));
       return;
